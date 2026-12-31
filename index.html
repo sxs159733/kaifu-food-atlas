@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#F5F0E6">
-  <title>开福食探 · 低空经济集团 4km 美食评测地图</title>
-  <meta name="description" content="从长沙市开福区低空经济集团出发，收录 4 公里内 70 家堂食与外卖美食店。地图找店、一键导航、吃完就写食评，自动记录评价时间，云端同步。">
-  <meta property="og:title" content="开福食探 · 4km 美食评测地图">
-  <meta property="og:description" content="70 家店，7 个品类，一张能写食评的地图。">
+  <title>开福食探 · 低空经济集团 5km 美食评测地图</title>
+  <meta name="description" content="从长沙市开福区低空经济集团出发，交叉收录腾讯地图、百度地图、美团/饿了么公开名单与无堂食外卖公示中 5 公里内的堂食与外卖门店。地图找店、一键导航、吃完就写食评，自动记录评价时间，云端同步。">
+  <meta property="og:title" content="开福食探 · 5km 美食评测地图">
+  <meta property="og:description" content="5 公里觅食圈，多平台门店全收录，一张能写食评的地图。">
   <meta property="og:type" content="website">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/vendor/leaflet.css">
@@ -89,15 +89,15 @@
     <aside class="side-panel" aria-label="筛选与美食列表">
       <div class="hero">
         <p class="eyebrow"><span class="eyebrow-line"></span>BASE CAMP · 低空经济集团</p>
-        <h1>四公里内，<br><span class="hl">把附近吃明白。</span></h1>
+        <h1>五公里内，<br><span class="hl">把附近吃明白。</span></h1>
         <p class="hero-address">
           <svg class="icon"><use href="#i-pin"/></svg>
           <span>长沙开福区东风路 360 号 · 湖南省低空经济发展集团</span>
         </p>
         <div class="hero-stats" aria-label="数据概览">
-          <div class="hero-stat"><strong id="statTotal">70</strong><span>家店</span></div>
-          <div class="hero-stat"><strong id="statCats">7</strong><span>个品类</span></div>
-          <div class="hero-stat"><strong>4<span class="unit">km</span></strong><span>觅食半径</span></div>
+          <div class="hero-stat"><strong id="statTotal">—</strong><span>家店</span></div>
+          <div class="hero-stat"><strong id="statCats">9</strong><span>个品类</span></div>
+          <div class="hero-stat"><strong>5<span class="unit">km</span></strong><span>觅食半径</span></div>
           <div class="hero-stat is-accent"><strong id="statDone">0</strong><span>已写食评</span></div>
         </div>
       </div>
@@ -138,15 +138,15 @@
       </div>
 
       <div class="list-head">
-        <span id="listSummary">附近 70 家</span>
+        <span id="listSummary">正在整理门店…</span>
         <button type="button" class="text-btn" id="resetFilters">重置筛选</button>
       </div>
 
       <div class="place-list" id="placeList" role="list" aria-live="polite"></div>
 
       <footer class="panel-foot">
-        <p><strong>关于这份清单</strong>：门店名称、地址与坐标来自腾讯地图 POI；距离为到低空经济集团的直线距离，实际步行/骑行请以导航为准。</p>
-        <p>堂食 / 外卖标签按门店类型与地图关键词整理，外卖配送范围与营业状态请以美团、饿了么或门店为准。</p>
+        <p><strong>关于这份清单</strong>：门店信息交叉采集自腾讯地图、百度地图 POI，并叠加美团 / 饿了么公开外卖指南、大众点评公开笔记及开福区市场监管部门无堂食外卖店公示名单；已做坐标系转换与去重，坐标统一为 GCJ-02。</p>
+        <p>距离为到低空经济集团（东风路 360 号）的直线距离。平台门店上下架频繁，堂食 / 外卖标签为按类型与公开信息尽力整理，营业状态、起送价与配送范围请以美团、淘宝闪购（饿了么）或到店实际为准。</p>
       </footer>
     </aside>
 
@@ -156,7 +156,7 @@
       <div class="map-topbar">
         <div class="map-chip">
           <span class="live-dot"></span>
-          <span id="mapSummary">4 km 觅食圈 · 70 家</span>
+          <span id="mapSummary">5 km 觅食圈</span>
         </div>
         <div class="map-tools" role="group" aria-label="地图控制">
           <button type="button" class="map-tool" id="locateBtn" title="回到低空经济集团" aria-label="回到起点">
@@ -192,7 +192,7 @@
       <div>
         <p class="eyebrow"><span class="eyebrow-line"></span>MY TASTING LOG</p>
         <h2>食评手账</h2>
-        <p class="journal-sub">每一顿都算数。这里汇总你在低空经济集团 4 公里内留下的所有食评，数据实时来自云端。</p>
+        <p class="journal-sub">每一顿都算数。这里汇总你在低空经济集团 5 公里内留下的所有食评，数据实时来自云端。</p>
       </div>
       <div class="journal-actions">
         <button type="button" class="btn btn-outline" id="exportBtn">

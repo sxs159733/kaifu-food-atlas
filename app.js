@@ -1,5 +1,5 @@
 /* =========================================================
-   开福食探 · 4km 美食评测地图
+   开福食探 · 5km 美食评测地图（多平台全量门店）
    Vanilla JS + Leaflet + WorkBuddy Cloud Service
    ========================================================= */
 (function () {
@@ -9,6 +9,9 @@
   const PLACES = DATA.places;
   const CATS = DATA.categories;
   const CENTER = DATA.center;
+  const RADIUS_KM = Number((CENTER.radius / 1000).toFixed(2));
+  const LIST_PAGE_SIZE = 60;
+  const PICKER_LIMIT = 80;
   const PLACE_BY_ID = new Map(PLACES.map((p) => [p.id, p]));
   const CAT_KEYS = Object.keys(CATS);
 
@@ -53,11 +56,35 @@
     composer: null,
     confirmAction: null,
     pickerQuery: '',
-    searchTimer: null
+    searchTimer: null,
+    listLimit: LIST_PAGE_SIZE,
+    markerCacheKey: ''
   };
 
   let cloudClient = null;
   let toastTimer = null;
+  const statsCache = new Map();
+  const reviewHayCache = new Map();
+
+  function invalidateReviewCaches() {
+    statsCache.clear();
+    reviewHayCache.clear();
+    const grouped = new Map();
+    state.reviews.forEach((r) => {
+      if (!grouped.has(r.shop_id)) grouped.set(r.shop_id, []);
+      grouped.get(r.shop_id).push(r);
+    });
+    grouped.forEach((rs, shopId) => {
+      reviewHayCache.set(shopId, rs.flatMap((r) => [r.dishes || '', r.content || '', ...safeTags(r.tags)]).join(' ').toLowerCase());
+    });
+  }
+
+  // Precompute static search strings once so filtering thousands of places stays instant.
+  PLACES.forEach((p) => {
+    const cat = CATS[p.category];
+    p._hay = [p.name, p.area, p.address, p.blurb, cat ? cat.name : '', (p.platforms || []).join(' '), (p.sources || []).join(' '), ...p.services.map(serviceLabel)]
+      .filter(Boolean).join(' ').toLowerCase();
+  });
 
   // ---------------------------------------------------------
   // Helpers
@@ -142,21 +169,24 @@
   }
 
   function placeStats(placeId) {
+    if (statsCache.has(placeId)) return statsCache.get(placeId);
     const rs = reviewsFor(placeId);
     const dist = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
     let sum = 0;
     rs.forEach((r) => { const n = Number(r.rating) || 0; sum += n; if (dist[n] != null) dist[n] += 1; });
-    return {
+    const out = {
       count: rs.length,
       avg: rs.length ? sum / rs.length : 0,
       dist,
       latest: rs.length ? rs[0].created_at : null
     };
+    statsCache.set(placeId, out);
+    return out;
   }
 
   function latestActivity(placeId) {
-    const latest = reviewsFor(placeId)[0];
-    return latest ? new Date(latest.updated_at || latest.created_at).getTime() : 0;
+    const st = placeStats(placeId);
+    return st.latest ? new Date(st.latest).getTime() : 0;
   }
 
   function toast(message, ms = 2800) {
@@ -386,6 +416,7 @@
       const { data, error } = await cloudList();
       if (error) throw error;
       state.reviews = Array.isArray(data) ? data : [];
+      invalidateReviewCaches();
       setCloudState('ready');
       refreshAfterData();
 
@@ -473,20 +504,20 @@
   // ---------------------------------------------------------
   function filteredPlaces() {
     const q = state.filters.q.trim().toLowerCase();
+    const catFilter = state.filters.category;
+    const svcFilter = state.filters.service;
+    const stFilter = state.filters.status;
+    const hasReviews = state.reviews.length > 0;
     let arr = PLACES.filter((p) => {
-      if (state.filters.category !== 'all' && p.category !== state.filters.category) return false;
-      if (state.filters.service !== 'all' && !p.services.includes(state.filters.service)) return false;
-      const stats = placeStats(p.id);
-      if (state.filters.status === 'todo' && stats.count > 0) return false;
-      if (state.filters.status === 'done' && stats.count === 0) return false;
-      if (q) {
-        const cat = CATS[p.category];
-        const hay = [p.name, p.area, p.address, p.blurb, cat.name, ...p.services.map(serviceLabel)]
-          .concat(reviewsFor(p.id).flatMap((r) => [r.dishes || '', r.content || '', ...safeTags(r.tags)]))
-          .join(' ')
-          .toLowerCase();
-        if (!hay.includes(q)) return false;
+      if (catFilter !== 'all' && p.category !== catFilter) return false;
+      if (svcFilter !== 'all' && !p.services.includes(svcFilter)) return false;
+      if (stFilter !== 'all' && !hasReviews) return stFilter === 'todo';
+      if (stFilter !== 'all' || q) {
+        const stats = (stFilter !== 'all') ? placeStats(p.id) : null;
+        if (stFilter === 'todo' && stats.count > 0) return false;
+        if (stFilter === 'done' && stats.count === 0) return false;
       }
+      if (q && !p._hay.includes(q) && !(reviewHayCache.get(p.id) || '').includes(q)) return false;
       return true;
     });
 
@@ -551,20 +582,23 @@
     const wrap = $('#placeList');
     if (!wrap) return;
     const arr = filteredPlaces();
+    const totalNow = PLACES.length;
     const summary = $('#listSummary');
     if (summary) {
-      const totalNow = PLACES.length;
-      summary.textContent = arr.length === totalNow ? `附近 ${totalNow} 家 · 按${sortLabel()}` : `筛出 ${arr.length} 家 / 共 ${totalNow} 家 · 按${sortLabel()}`;
+      summary.textContent = arr.length === totalNow
+        ? `${RADIUS_KM}km 内 ${totalNow.toLocaleString()} 家 · 按${sortLabel()}`
+        : `筛出 ${arr.length.toLocaleString()} 家 / 共 ${totalNow.toLocaleString()} 家 · 按${sortLabel()}`;
     }
     const mapSummary = $('#mapSummary');
-    if (mapSummary) mapSummary.textContent = `4 km 觅食圈 · ${arr.length} 家`;
+    if (mapSummary) mapSummary.textContent = `${RADIUS_KM} km 觅食圈 · ${arr.length.toLocaleString()} 家`;
 
     if (!arr.length) {
       wrap.innerHTML = `<div class="empty-list"><div class="empty-art">碗</div><strong>这个条件下没有找到店</strong><span>换个关键词，或者清空筛选再看看。</span><br><button type="button" class="btn btn-outline btn-sm" data-reset-inline>重置筛选</button></div>`;
       return;
     }
 
-    wrap.innerHTML = arr.map((p, idx) => {
+    const shown = arr.slice(0, state.listLimit);
+    const cards = shown.map((p) => {
       const c = CATS[p.category];
       const s = placeStats(p.id);
       const active = state.selectedId === p.id;
@@ -577,14 +611,21 @@
         <div class="place-main">
           <h3 class="place-name">${esc(p.name)}</h3>
           <div class="place-meta"><span>${esc(c.name)}</span><span class="dot"></span><span>${esc(p.area)}</span><span class="dot"></span><span>${services}</span></div>
-          <div class="place-tags">${placeServiceTagsHTML(p)}${done ? `<span class="tag tag-done">已评 ${s.count} 条</span>` : ''}</div>
+          <div class="place-tags">${placeServiceTagsHTML(p)}${p.price ? `<span class="tag tag-price">¥${esc(p.price)}/人</span>` : ''}${done ? `<span class="tag tag-done">已评 ${s.count} 条</span>` : ''}</div>
         </div>
         <div class="place-side">
           <span class="place-card-distance">${fmtDist(p.distance)}</span>
           ${done ? `<span class="score-inline"><svg class="icon fill"><use href="#i-star"/></svg>${s.avg.toFixed(1)}</span>` : '<span class="score-none">待打卡</span>'}
         </div>
       </article>`;
-    }).join('');
+    });
+
+    if (arr.length > shown.length) {
+      cards.push(`<div class="list-more-wrap"><button type="button" class="btn btn-outline list-more-btn" data-load-more>加载更多（已显示 ${shown.length.toLocaleString()} / ${arr.length.toLocaleString()} 家）</button></div>`);
+    } else if (arr.length > LIST_PAGE_SIZE) {
+      cards.push(`<div class="list-end-note">已显示全部 ${arr.length.toLocaleString()} 家门店</div>`);
+    }
+    wrap.innerHTML = cards.join('');
   }
 
   function sortLabel() {
@@ -615,30 +656,45 @@
     });
   }
 
-  function renderMarkers() {
+  function renderMarkers(force) {
     const map = state.map;
     if (!map || !window.L) return;
+    const arr = filteredPlaces();
+    const empty = $('#mapEmpty');
+    if (empty) empty.classList.toggle('hidden', arr.length > 0);
+
+    // Reuse the cluster layer unless filters or the set of reviewed places changed.
+    const reviewedSig = state.reviews.length
+      ? Array.from(new Set(state.reviews.map((r) => r.shop_id + ':' + (placeStats(r.shop_id).count)))).sort().join(',')
+      : '';
+    const key = JSON.stringify(state.filters) + '|' + reviewedSig;
+    if (!force && state.cluster && state.markerCacheKey === key) {
+      applyActiveMarker();
+      return;
+    }
+    state.markerCacheKey = key;
+
     if (state.cluster) {
       map.removeLayer(state.cluster);
       state.cluster = null;
     }
     state.markerById = new Map();
-    const arr = filteredPlaces();
-    const empty = $('#mapEmpty');
-    if (empty) empty.classList.toggle('hidden', arr.length > 0);
 
     const group = L.markerClusterGroup({
       showCoverageOnHover: false,
-      maxClusterRadius: 48,
+      maxClusterRadius: 52,
       spiderfyOnMaxZoom: true,
-      disableClusteringAtZoom: 17,
+      disableClusteringAtZoom: 18,
       zoomToBoundsOnClick: true,
       removeOutsideVisibleBounds: true,
+      chunkedLoading: true,
       iconCreateFunction: clusterIcon
     });
 
+    const markers = [];
     arr.forEach((p) => {
-      const done = placeStats(p.id).count > 0;
+      const st = placeStats(p.id);
+      const done = st.count > 0;
       const marker = L.marker([p.lat, p.lng], {
         icon: makeFoodIcon(p),
         title: p.name,
@@ -647,14 +703,18 @@
       });
       marker.options.foodReviewed = done;
       marker.bindTooltip(
-        `<strong>${esc(p.name)}</strong><span class="tip-sub">${esc(CATS[p.category].name)} · ${fmtDist(p.distance)}${done ? ' · ★ ' + placeStats(p.id).avg.toFixed(1) : ' · 待打卡'}</span>`,
+        `<strong>${esc(p.name)}</strong><span class="tip-sub">${esc(CATS[p.category].name)} · ${fmtDist(p.distance)}${done ? ' · ★ ' + st.avg.toFixed(1) : ' · 待打卡'}</span>`,
         { direction: 'top', offset: [0, -34], opacity: 1, className: 'food-tip' }
       );
-      marker.on('click', () => selectPlace(p.id, { fromMap: true }));
-      group.addLayer(marker);
+      marker.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        selectPlace(p.id, { fromMap: true });
+      });
+      markers.push(marker);
       state.markerById.set(p.id, marker);
     });
 
+    group.addLayers(markers);
     state.cluster = group;
     map.addLayer(group);
     applyActiveMarker();
@@ -744,8 +804,11 @@
     }
 
     const noteText = place.services.includes('delivery') && !place.services.includes('dinein')
-      ? '外卖专营 / 外带门店：配送范围、起送价与营业状态以美团、饿了么或门店为准。'
-      : '堂食 / 外卖标签按门店类型与地图关键词整理；外卖是否可送与营业状态以平台或门店为准。';
+      ? '外卖专营 / 外带门店：配送范围、起送价与营业状态以美团、淘宝闪购（饿了么）或门店为准。'
+      : '堂食 / 外卖标签按门店类型与公开名单整理；外卖是否可送与营业状态以平台或门店为准。';
+    const sourcesText = Array.isArray(place.sources) && place.sources.length ? place.sources.join(' / ') : '腾讯地图';
+    const platformText = Array.isArray(place.platforms) && place.platforms.length ? `<br>外卖/榜单线索：${esc(place.platforms.join('、'))}` : '';
+    const priceText = place.price ? `<br>参考人均：¥${esc(place.price)}${place.rating ? ` · 平台参考分 ${esc(place.rating)}` : ''}` : '';
 
     drawer.innerHTML = `
       <div class="drawer-hero" style="--cat:${c.color}">
@@ -761,7 +824,7 @@
           <a class="btn btn-outline" href="${goAmapUrl(place)}" target="_blank" rel="noopener"><svg class="icon"><use href="#i-nav"/></svg>高德地图</a>
           <button type="button" class="icon-btn" data-action="copy" title="复制门店地址" aria-label="复制门店地址"><svg class="icon"><use href="#i-copy"/></svg></button>
         </div>
-        <p class="drawer-note"><strong>${esc(place.area)}</strong> · ${esc(place.blurb)}<br>${esc(noteText)}</p>
+        <p class="drawer-note"><strong>${esc(place.area)}</strong> · ${esc(place.blurb)}<br>${esc(noteText)}<br>收录来源：${esc(sourcesText)}${platformText}${priceText}</p>
         ${scoreCard}
         <div class="section-head">
           <h3>我的食评</h3>
@@ -783,6 +846,11 @@
     if (!place) return;
     if (state.view !== 'map') setView('map', { keepHash: true });
     state.selectedId = id;
+    if (opts.scrollList) {
+      const arr = filteredPlaces();
+      const idx = arr.findIndex((p) => p.id === id);
+      if (idx >= state.listLimit) state.listLimit = idx + 1;
+    }
     renderList();
     renderDrawer();
     if (opts.scrollList) scrollCardIntoView(id);
@@ -1122,6 +1190,7 @@
         state.reviews.unshift(row);
       }
       state.reviews.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+      invalidateReviewCaches();
 
       const savedPlaceId = cm.placeId;
       const wasEdit = !!cm.reviewId;
@@ -1169,6 +1238,7 @@
         if (error) throw error;
         if (data !== true) throw new Error('NOT_DELETED');
         state.reviews = state.reviews.filter((r) => String(r.id) !== String(review.id));
+        invalidateReviewCaches();
         hideModal('confirmModal');
         refreshAfterData();
         if (state.selectedId === review.shop_id) {
@@ -1266,7 +1336,8 @@
       wrap.innerHTML = '<div class="picker-empty">没有匹配的店，换个关键词试试。</div>';
       return;
     }
-    wrap.innerHTML = arr.map((p) => {
+    const shown = arr.slice(0, PICKER_LIMIT);
+    const html = shown.map((p) => {
       const c = CATS[p.category];
       const s = placeStats(p.id);
       return `<button type="button" class="picker-item" data-pick-id="${p.id}" style="--cat:${c.color}">
@@ -1274,7 +1345,11 @@
         <span><strong>${esc(p.name)}</strong><span>${esc(c.name)} · ${esc(p.area)}</span></span>
         <span class="pick-dist">${fmtDist(p.distance)}${s.count ? `<em>已评 ${s.avg.toFixed(1)} 分</em>` : '<em style="color:var(--muted-2)">待打卡</em>'}</span>
       </button>`;
-    }).join('');
+    });
+    if (arr.length > shown.length) {
+      html.push(`<div class="picker-empty">共匹配 ${arr.length.toLocaleString()} 家，仅显示最近的前 ${PICKER_LIMIT} 家；输入店名或街区可精确找到。</div>`);
+    }
+    wrap.innerHTML = html.join('');
   }
 
   // ---------------------------------------------------------
@@ -1478,6 +1553,7 @@
   }
 
   function applyFiltersAndRender() {
+    state.listLimit = LIST_PAGE_SIZE;
     $$('#serviceFilter .seg-btn').forEach((b) => b.classList.toggle('is-active', b.dataset.service === state.filters.service));
     renderChips();
     renderLegend();
@@ -1644,6 +1720,7 @@
     if (sortSelect) {
       sortSelect.addEventListener('change', () => {
         state.sort = sortSelect.value;
+        state.listLimit = LIST_PAGE_SIZE;
         renderList();
       });
     }
@@ -1657,6 +1734,11 @@
     if (list) {
       list.addEventListener('click', (e) => {
         if (e.target.closest('[data-reset-inline]')) { resetFilters(); return; }
+        if (e.target.closest('[data-load-more]')) {
+          state.listLimit += LIST_PAGE_SIZE * 3;
+          renderList();
+          return;
+        }
         const card = e.target.closest('.place-card');
         if (card) selectPlace(card.dataset.id, { fromList: true });
       });

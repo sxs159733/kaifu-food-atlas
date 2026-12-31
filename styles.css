@@ -1,5 +1,5 @@
 /* =========================================================
-   开福食探 · 4km 美食评测地图
+   开福食探 · 5km 美食评测地图
    Warm editorial palette + map-first workbench
    ========================================================= */
 
@@ -301,7 +301,7 @@ a { color: inherit; }
     linear-gradient(180deg, #FFFCF4 0%, var(--surface) 100%);
 }
 .hero::after {
-  content: "4km";
+  content: "5km";
   position: absolute;
   right: -6px;
   top: 2px;
@@ -540,6 +540,10 @@ a { color: inherit; }
 .list-head #listSummary { color: var(--ink-2); }
 
 .place-list { padding: 0 12px 6px; }
+.list-more-wrap { padding: 8px 10px 14px; text-align: center; }
+.list-more-btn { width: 100%; justify-content: center; font-size: 12.5px; }
+.list-end-note { padding: 10px 10px 14px; text-align: center; color: var(--muted-2); font-size: 12px; }
+.tag-price { background: #F6EFE2; color: #7A5A2B; border: 1px solid #E8DCC4; }
 .place-card {
   position: relative;
   display: grid;
