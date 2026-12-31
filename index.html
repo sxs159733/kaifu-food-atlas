@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#F5F0E6">
+  <title>开福食探 · 低空经济集团 4km 美食评测地图</title>
+  <meta name="description" content="从长沙市开福区低空经济集团出发，收录 4 公里内 70 家堂食与外卖美食店。地图找店、一键导航、吃完就写食评，自动记录评价时间，云端同步。">
+  <meta property="og:title" content="开福食探 · 4km 美食评测地图">
+  <meta property="og:description" content="70 家店，7 个品类，一张能写食评的地图。">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/vendor/leaflet.css">
+  <link rel="stylesheet" href="assets/vendor/markercluster.css">
+  <link rel="stylesheet" href="assets/vendor/markercluster.default.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- SVG icon sprite -->
+<svg xmlns="http://www.w3.org/2000/svg" class="svg-sprite" aria-hidden="true">
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20.2 20.2l-4-4"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21.2s7-5.4 7-11.2a7 7 0 1 0-14 0c0 5.8 7 11.2 7 11.2z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4 6.2 20.5l1.1-6.5L2.6 9.4l6.5-.9L12 2.6z"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-nav" viewBox="0 0 24 24"><path d="M3.5 11.2L21 3.5l-7.6 17.2-2.4-7.1-7.5-2.4z"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19.2 8.8l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2.2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-unlock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2.2"/><path d="M8 11V8a4 4 0 0 1 7.2-2.4"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-locate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.8"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+  <symbol id="i-bag" viewBox="0 0 24 24"><path d="M6 8h12l1.2 12H4.8L6 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></symbol>
+  <symbol id="i-dine" viewBox="0 0 24 24"><path d="M7 3v7.5a2 2 0 0 0 4 0V3M9 10.5V21"/><path d="M17 3c-1.4 2-2 4-2 6s.6 2 2 2 2 0 2-2-.6-4-2-6zM17 11v10"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18.5h10a4.2 4.2 0 0 0 .5-8.4 6.2 6.2 0 0 0-11.9 1.6A3.5 3.5 0 0 0 7 18.5z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M4.5 12.5l5 5L20 6.5"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15.5H6.5A2.5 2.5 0 0 0 4 21V5.5z"/><path d="M8 7.5h8M8 11.5h6"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></symbol>
+  <symbol id="i-bowl" viewBox="0 0 24 24"><path d="M3.5 11.5h17a8.5 8.5 0 0 1-17 0z"/><path d="M8.5 8.2c0-1.8 1.2-2.2 1.2-3.8M12.3 8.2c0-1.8 1.2-2.2 1.2-3.8M16 8.2c0-1.8 1.2-2.2 1.2-3.8M8 20h8"/></symbol>
+  <symbol id="i-yen" viewBox="0 0 24 24"><path d="M6.5 4L12 11.5 17.5 4M12 11.5V21M7.5 13.5h9M7.5 17h9"/></symbol>
+  <symbol id="i-trend" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 7.5-8"/><path d="M15 7h5.5v5.5"/></symbol>
+  <symbol id="i-tick" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8 12.2l2.7 2.7 5.3-5.6"/></symbol>
+</svg>
+
+<a class="skip-link" href="#placeList">跳到美食列表</a>
+
+<header class="topbar">
+  <div class="brand" aria-label="开福食探">
+    <span class="brand-seal" aria-hidden="true">食</span>
+    <span class="brand-text">
+      <span class="brand-name">开福食探</span>
+      <span class="brand-sub">KAIFU FOOD ATLAS</span>
+    </span>
+  </div>
+
+  <nav class="topnav" aria-label="主导航">
+    <button type="button" class="nav-tab is-active" data-view="map" aria-current="page">
+      <svg class="icon"><use href="#i-pin"/></svg>觅食地图
+    </button>
+    <button type="button" class="nav-tab" data-view="journal">
+      <svg class="icon"><use href="#i-book"/></svg>食评手账<span class="nav-badge" id="navReviewCount">0</span>
+    </button>
+  </nav>
+
+  <div class="top-actions">
+    <button type="button" class="cloud-pill is-connecting" id="cloudStatus" title="食评保存在云端数据库">
+      <span class="cloud-dot"></span><span id="cloudStatusText">连接云端</span>
+    </button>
+    <button type="button" class="lock-btn" id="lockBtn" title="解锁后可发布、编辑和删除食评">
+      <svg class="icon"><use href="#i-lock"/></svg><span id="lockBtnText">只读浏览</span>
+    </button>
+    <button type="button" class="btn btn-primary btn-sm" id="quickAddBtn">
+      <svg class="icon"><use href="#i-edit"/></svg><span>记一笔</span>
+    </button>
+  </div>
+</header>
+
+<main class="app-main">
+  <!-- ============ MAP VIEW ============ -->
+  <section class="workspace" id="mapView" aria-label="觅食地图">
+
+    <aside class="side-panel" aria-label="筛选与美食列表">
+      <div class="hero">
+        <p class="eyebrow"><span class="eyebrow-line"></span>BASE CAMP · 低空经济集团</p>
+        <h1>四公里内，<br><span class="hl">把附近吃明白。</span></h1>
+        <p class="hero-address">
+          <svg class="icon"><use href="#i-pin"/></svg>
+          <span>长沙开福区东风路 360 号 · 湖南省低空经济发展集团</span>
+        </p>
+        <div class="hero-stats" aria-label="数据概览">
+          <div class="hero-stat"><strong id="statTotal">70</strong><span>家店</span></div>
+          <div class="hero-stat"><strong id="statCats">7</strong><span>个品类</span></div>
+          <div class="hero-stat"><strong>4<span class="unit">km</span></strong><span>觅食半径</span></div>
+          <div class="hero-stat is-accent"><strong id="statDone">0</strong><span>已写食评</span></div>
+        </div>
+      </div>
+
+      <div class="filters">
+        <label class="search-box" for="searchInput">
+          <svg class="icon"><use href="#i-search"/></svg>
+          <input id="searchInput" type="search" placeholder="搜店名、街区或想吃的…" autocomplete="off" aria-label="搜索美食店">
+          <kbd>⌘K</kbd>
+        </label>
+
+        <div class="chip-scroll" id="categoryChips" role="tablist" aria-label="按品类筛选"></div>
+
+        <div class="filter-row">
+          <div class="seg" id="serviceFilter" role="group" aria-label="按就餐方式筛选">
+            <button type="button" class="seg-btn is-active" data-service="all">全部</button>
+            <button type="button" class="seg-btn" data-service="dinein">堂食</button>
+            <button type="button" class="seg-btn" data-service="delivery">外卖</button>
+          </div>
+          <select id="statusFilter" class="mini-select" aria-label="按打卡状态筛选">
+            <option value="all">全部状态</option>
+            <option value="todo">待打卡</option>
+            <option value="done">已评测</option>
+          </select>
+          <select id="sortSelect" class="mini-select" aria-label="排序方式">
+            <option value="distance">离我最近</option>
+            <option value="rating">评分最高</option>
+            <option value="recent">最近打卡</option>
+            <option value="name">按店名</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="cloud-banner hidden" id="cloudBanner">
+        <svg class="icon"><use href="#i-cloud"/></svg>
+        <span id="cloudBannerText">云端食评暂时没连上，页面仍可浏览。</span>
+        <button type="button" id="retryCloudBtn">重试</button>
+      </div>
+
+      <div class="list-head">
+        <span id="listSummary">附近 70 家</span>
+        <button type="button" class="text-btn" id="resetFilters">重置筛选</button>
+      </div>
+
+      <div class="place-list" id="placeList" role="list" aria-live="polite"></div>
+
+      <footer class="panel-foot">
+        <p><strong>关于这份清单</strong>：门店名称、地址与坐标来自腾讯地图 POI；距离为到低空经济集团的直线距离，实际步行/骑行请以导航为准。</p>
+        <p>堂食 / 外卖标签按门店类型与地图关键词整理，外卖配送范围与营业状态请以美团、饿了么或门店为准。</p>
+      </footer>
+    </aside>
+
+    <section class="map-stage" aria-label="互动地图">
+      <div id="map" class="map-canvas"></div>
+
+      <div class="map-topbar">
+        <div class="map-chip">
+          <span class="live-dot"></span>
+          <span id="mapSummary">4 km 觅食圈 · 70 家</span>
+        </div>
+        <div class="map-tools" role="group" aria-label="地图控制">
+          <button type="button" class="map-tool" id="locateBtn" title="回到低空经济集团" aria-label="回到起点">
+            <svg class="icon"><use href="#i-locate"/></svg>
+          </button>
+          <button type="button" class="map-tool" id="zoomInBtn" title="放大" aria-label="放大">
+            <svg class="icon"><use href="#i-plus"/></svg>
+          </button>
+          <button type="button" class="map-tool" id="zoomOutBtn" title="缩小" aria-label="缩小">
+            <svg class="icon"><use href="#i-minus"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="map-legend" id="mapLegend" aria-label="地图图例"></div>
+      <div class="map-footnote">点标记看详情 · 距离为直线距离</div>
+      <div class="map-empty hidden" id="mapEmpty">
+        <div class="map-empty-card">
+          <strong>这个筛选条件下没有店</strong>
+          <span>换个品类或清空关键词试试</span>
+          <button type="button" class="btn btn-primary btn-sm" id="mapEmptyReset">重置筛选</button>
+        </div>
+      </div>
+
+      <!-- Detail drawer -->
+      <aside class="detail-drawer" id="drawer" aria-hidden="true" aria-label="门店详情"></aside>
+    </section>
+  </section>
+
+  <!-- ============ JOURNAL VIEW ============ -->
+  <section class="journal hidden" id="journalView" aria-label="食评手账">
+    <div class="journal-head">
+      <div>
+        <p class="eyebrow"><span class="eyebrow-line"></span>MY TASTING LOG</p>
+        <h2>食评手账</h2>
+        <p class="journal-sub">每一顿都算数。这里汇总你在低空经济集团 4 公里内留下的所有食评，数据实时来自云端。</p>
+      </div>
+      <div class="journal-actions">
+        <button type="button" class="btn btn-outline" id="exportBtn">
+          <svg class="icon"><use href="#i-download"/></svg>导出 CSV
+        </button>
+        <button type="button" class="btn btn-primary" id="journalAddBtn">
+          <svg class="icon"><use href="#i-edit"/></svg>记一笔
+        </button>
+      </div>
+    </div>
+    <div id="journalBody"></div>
+  </section>
+</main>
+
+<!-- ============ COMPOSER MODAL ============ -->
+<div class="modal-backdrop hidden" id="composerModal" role="dialog" aria-modal="true" aria-labelledby="composerTitle">
+  <div class="modal-card composer-card" id="composerCard"></div>
+</div>
+
+<!-- ============ QUICK PICKER MODAL ============ -->
+<div class="modal-backdrop hidden" id="pickerModal" role="dialog" aria-modal="true" aria-labelledby="pickerTitle">
+  <div class="modal-card picker-card">
+    <div class="modal-head">
+      <div>
+        <p class="eyebrow">QUICK PICK</p>
+        <h3 id="pickerTitle">今天吃了哪家？</h3>
+      </div>
+      <button type="button" class="icon-btn" data-close="pickerModal" aria-label="关闭">
+        <svg class="icon"><use href="#i-close"/></svg>
+      </button>
+    </div>
+    <label class="search-box picker-search" for="pickerSearch">
+      <svg class="icon"><use href="#i-search"/></svg>
+      <input id="pickerSearch" type="search" placeholder="搜店名、街区…" autocomplete="off">
+    </label>
+    <div class="picker-list" id="pickerList"></div>
+  </div>
+</div>
+
+<!-- ============ PASSCODE MODAL ============ -->
+<div class="modal-backdrop hidden" id="passModal" role="dialog" aria-modal="true" aria-labelledby="passTitle">
+  <div class="modal-card pass-card">
+    <div class="modal-head">
+      <div>
+        <p class="eyebrow">OWNER MODE</p>
+        <h3 id="passTitle">解锁编辑模式</h3>
+      </div>
+      <button type="button" class="icon-btn" data-close="passModal" aria-label="关闭">
+        <svg class="icon"><use href="#i-close"/></svg>
+      </button>
+    </div>
+    <p class="pass-desc">输入站主口令后，本设备会记住解锁状态，可以直接发布、修改和删除食评。只读浏览不需要口令。</p>
+    <form id="passForm" novalidate>
+      <label class="field-label" for="passInput">站主口令</label>
+      <div class="pass-row">
+        <input id="passInput" type="password" class="text-input" placeholder="输入口令" autocomplete="current-password">
+        <button type="submit" class="btn btn-primary" id="passSubmit">解锁</button>
+      </div>
+      <p class="form-error hidden" id="passError"></p>
+    </form>
+    <p class="pass-hint"><svg class="icon"><use href="#i-lock"/></svg>口令只用于校验，不会保存在网页代码里。</p>
+  </div>
+</div>
+
+<!-- ============ CONFIRM MODAL ============ -->
+<div class="modal-backdrop hidden" id="confirmModal" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle">
+  <div class="modal-card confirm-card">
+    <div class="confirm-icon" id="confirmIcon"><svg class="icon"><use href="#i-trash"/></svg></div>
+    <h3 id="confirmTitle">删除这条食评？</h3>
+    <p id="confirmText">删除后无法恢复，云端记录也会一并移除。</p>
+    <div class="confirm-actions">
+      <button type="button" class="btn btn-outline" id="confirmCancel">再想想</button>
+      <button type="button" class="btn btn-danger" id="confirmOk">删除</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="assets/vendor/leaflet.js"></script>
+<script src="assets/vendor/leaflet.markercluster.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

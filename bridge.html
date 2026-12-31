@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>开福食探 · 数据中转</title>
+<style>
+  html, body { margin: 0; background: transparent; }
+  body { font: 14px/1.6 -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; color: #6b5e52; padding: 16px; }
+  .note { max-width: 460px; margin: 24px auto; padding: 16px 18px; border: 1px solid #e6dccd; border-radius: 12px; background: #fffdf8; }
+  .note strong { color: #2c241e; }
+</style>
+</head>
+<body>
+<div class="note" id="note">
+  <strong>开福食探 · 数据中转页</strong><br>
+  这个页面只负责给开福食探站点代为读写食评数据，本身没有可浏览的内容。请直接访问站点首页。
+</div>
+<script>
+/* =========================================================
+   开福食探 · 数据中转（bridge）
+   ---------------------------------------------------------
+   云服务只接受来源为保留域名的请求，所以发布在 GitHub Pages 等
+   其他域名下的站点，会用一个隐藏 iframe 加载本页，再通过
+   postMessage 让本页代为调用云数据库。
+
+   安全边界：
+   1. 只回应白名单内父页面来源（GitHub Pages 站点 / 本地调试）。
+   2. 只做两件事：读取 food_reviews；调用四个食评 RPC。
+      不支持任意 SQL、任意表、任意 RPC。
+   3. 写入仍由 RPC 内的站主口令校验把关。
+   ========================================================= */
+(function () {
+  'use strict';
+
+  var API_BASE = '/.cloud/database/rest/v1';
+  var ACCESS_KEY = 'wbpk_1fz0uEJzGZTI5VhQYWXqKd_P9w5VuB6nmEqV0IhYt4lWC0Jc0qOeF3e';
+  var ALLOWED_PARENTS = [
+    'https://sxs159733.github.io',
+    'http://127.0.0.1:8765',
+    'http://localhost:8765'
+  ];
+  var ALLOWED_RPCS = [
+    'verify_food_passcode',
+    'create_food_review',
+    'update_food_review',
+    'delete_food_review'
+  ];
+
+  function isAllowed(origin) {
+    return ALLOWED_PARENTS.indexOf(origin) !== -1;
+  }
+
+  function parseBody(res) {
+    return res.text().then(function (text) {
+      if (!text) return null;
+      try { return JSON.parse(text); } catch (_) { return { message: text.slice(0, 200) }; }
+    });
+  }
+
+  function callApi(path, options) {
+    return fetch(API_BASE + path, options).then(function (res) {
+      return parseBody(res).then(function (body) {
+        if (!res.ok) {
+          var err = new Error((body && (body.message || body.error_description || body.error)) || ('HTTP_' + res.status));
+          err.code = (body && body.code) || String(res.status);
+          throw err;
+        }
+        return body;
+      });
+    });
+  }
+
+  function handleRequest(msg) {
+    if (msg.op === 'select') {
+      return callApi('/food_reviews?select=*&order=created_at.desc', {
+        method: 'GET',
+        headers: { 'x-wb-webapp-access-key': ACCESS_KEY },
+        cache: 'no-store',
+        credentials: 'omit'
+      });
+    }
+    if (msg.op === 'rpc') {
+      if (ALLOWED_RPCS.indexOf(msg.name) === -1) {
+        return Promise.reject(new Error('RPC_NOT_ALLOWED'));
+      }
+      return callApi('/rpc/' + encodeURIComponent(msg.name), {
+        method: 'POST',
+        headers: {
+          'x-wb-webapp-access-key': ACCESS_KEY,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(msg.params || {}),
+        cache: 'no-store',
+        credentials: 'omit'
+      });
+    }
+    return Promise.reject(new Error('OP_NOT_ALLOWED'));
+  }
+
+  window.addEventListener('message', function (ev) {
+    var origin = ev.origin;
+    if (!isAllowed(origin)) return;
+    var msg = ev.data;
+    if (!msg || msg.source !== 'kf-app') return;
+    var reply = ev.source;
+    if (!reply) return;
+
+    if (msg.type === 'ping') {
+      reply.postMessage({ source: 'kf-bridge', type: 'ready' }, origin);
+      return;
+    }
+    if (msg.type !== 'request' || msg.id == null) return;
+
+    handleRequest(msg).then(function (data) {
+      reply.postMessage({ source: 'kf-bridge', type: 'response', id: msg.id, ok: true, data: data }, origin);
+    }, function (err) {
+      reply.postMessage({
+        source: 'kf-bridge',
+        type: 'response',
+        id: msg.id,
+        ok: false,
+        error: {
+          message: String((err && err.message) || 'BRIDGE_ERROR'),
+          code: String((err && err.code) || '')
+        }
+      }, origin);
+    });
+  });
+
+  // If the page is opened directly (not inside the site's hidden iframe), keep the note visible.
+  if (window.parent === window) document.getElementById('note').style.display = 'block';
+})();
+</script>
+</body>
+</html>

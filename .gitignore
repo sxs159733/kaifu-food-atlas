@@ -1,7 +1,0 @@
-# local workbench / smoke tests / platform marker
-.workbuddy/
-.wbapp_*.genie
-node_modules/
-*.log
-.DS_Store
-Thumbs.db
